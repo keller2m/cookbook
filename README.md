@@ -33,35 +33,170 @@ services are required for the core app.
 - **Optional AI translation** — translate a recipe and switch between the original and
   translations. Bring your own AI backend (see below); disabled when unconfigured.
 
-## Quick start
+## Installation
+
+Two ways to run it: **Docker** (recommended) or a **local Python install**.
+
+### Option A — Docker (recommended)
+
+**Prerequisites**
+
+- Docker Engine 24+ with the Compose v2 plugin (`docker compose version`).
+- `git`.
+
+**1. Clone the repository**
 
 ```bash
 git clone https://github.com/keller2m/cookbook.git
 cd cookbook
+```
+
+**2. Create your environment file**
+
+```bash
 cp .env.example .env
-# edit .env and set SECRET_KEY (openssl rand -hex 32)
+```
+
+**3. Generate a secret key and add it to `.env`**
+
+```bash
+openssl rand -hex 32
+```
+
+Set `SECRET_KEY=` in `.env` to the generated value.
+
+**4. (Recommended) run as your user so `./data` is writable**
+
+```bash
+id -u   # use as PUID
+id -g   # use as PGID
+```
+
+Set `PUID=` and `PGID=` in `.env` (they default to `1000`). Optionally change `PORT`
+(default `8091`).
+
+**5. (Optional) enable AI translation**
+
+Only needed if you want the translate button. Point it at an OpenCode server you run
+yourself — see [Optional AI translation](#optional-ai-translation-bring-your-own). Leave
+these unset to skip translation.
+
+**6. Build and start**
+
+```bash
 docker compose up -d --build
 ```
 
-Open <http://localhost:8091> (or the `PORT` you set). The database is created on first
-start under `./data`.
+**7. Open the app**
+
+Visit <http://localhost:8091> (or the `PORT` you set).
+
+**8. Data and logs**
+
+- Database: `./data/recipes.db` on the host (created on first start).
+- Logs: `docker compose logs -f`.
+
+**Updating**
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+**Stop / remove**
+
+```bash
+docker compose down
+```
+
+Your data is kept: the database is a bind mount in `./data`, not an anonymous volume.
+
+**Backup**
+
+Copy `./data/recipes.db` (and your `.env`) somewhere safe.
+
+### Option B — Local install (no Docker)
+
+**Prerequisites:** Python 3.10+ (3.12 recommended) and `git`.
+
+**1. Clone the repository and enter the app directory**
+
+```bash
+git clone https://github.com/keller2m/cookbook.git
+cd cookbook/app
+```
+
+**2. Create and activate a virtual environment**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+```
+
+**3. Install dependencies**
+
+```bash
+pip install -r requirements.txt
+```
+
+**4. Configure environment variables**
+
+```bash
+export SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+export DB_PATH="$PWD/recipes.db"
+# Optional AI translation:
+# export OPENCODE_URL=http://127.0.0.1:4096
+# export OPENCODE_TOKEN=your-server-password
+# export OPENCODE_MODEL=provider/model-id
+# export OPENCODE_PROVIDER=provider
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:SECRET_KEY = "change-me"
+$env:DB_PATH = "$PWD\recipes.db"
+```
+
+**5. Run the app**
+
+Development server:
+
+```bash
+flask --app app run --host 0.0.0.0 --port 8000
+```
+
+Or a production-style server (gunicorn is installed with the requirements):
+
+```bash
+gunicorn -b 0.0.0.0:8000 app:app
+```
+
+**6. Open the app**
+
+Visit <http://127.0.0.1:8000>.
+
+The SQLite database is created at `DB_PATH` (here `./recipes.db`) on first start. For
+anything beyond local use, put it behind a reverse proxy and run it with gunicorn or
+another WSGI server.
 
 ### Behind a reverse proxy
 
-The app serves plain HTTP on port 8000 inside the container. Put it behind Caddy, Nginx,
-Traefik or similar if you want a hostname and TLS.
+Both installs serve plain HTTP (port 8000 inside the container, or the gunicorn port
+locally). Put it behind Caddy, Nginx, Traefik or similar for a hostname and HTTPS.
 
 ## Configuration
 
-Everything is environment variables (see `.env.example`):
+Everything is environment variables. With Docker they come from `.env`; with a local
+install, export them in your shell.
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `SECRET_KEY` | `change-me-please` | Flask session secret — set a random value. |
-| `DB_PATH` | `/data/recipes.db` | SQLite path inside the container. |
-| `DATA_DIR` | `./data` | Host directory mounted at `/data`. |
-| `PORT` | `8091` | Host port mapped to the container's 8000. |
-| `PUID` / `PGID` | `1000` | UID/GID the container runs as; set to own `./data`. |
+| `DB_PATH` | `/data/recipes.db` | SQLite path (Docker uses `/data`; local installs set their own). |
+| `DATA_DIR` | `./data` | Docker only: host directory mounted at `/data`. |
+| `PORT` | `8091` | Docker only: host port mapped to the container's 8000. |
+| `PUID` / `PGID` | `1000` | Docker only: UID/GID the container runs as; set to own `./data`. |
 | `TZ` | `UTC` | Container timezone. |
 
 ## Optional AI translation (bring your own)
@@ -83,9 +218,9 @@ server differs. `OPENCODE_TIMEOUT` (seconds) bounds a translation request.
 
 ## Data & backup
 
-Everything lives in the SQLite database at `/data/recipes.db` (host `./data/recipes.db`).
-Back up that file and your `.env`. No external services or accounts are needed for the
-core app.
+Everything lives in the SQLite database (`/data/recipes.db` in Docker, or `DB_PATH`
+locally). Back up that file and your `.env`/environment. No external services or accounts
+are needed for the core app.
 
 ## Development
 
@@ -98,13 +233,7 @@ app/
   static/         style.css, search.js, recipe.js, editor.js
 ```
 
-Run locally:
-
-```bash
-cd app
-pip install -r requirements.txt
-DB_PATH=./recipes.db SECRET_KEY=dev flask --app app run
-```
+Run locally from `app/` as described in [Option B](#option-b--local-install-no-docker).
 
 ## License
 
