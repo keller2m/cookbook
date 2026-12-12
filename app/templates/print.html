@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Cookbook: Print &mdash; {{ recipe.title }}{% endblock %}
+{% block content %}
+
+{% set keep = ('%g'|format(chosen)) if chosen and chosen != base else None %}
+<div class="print-head no-print">
+  <a class="btn ghost" href="{{ url_for('recipe_view', rid=recipe.id, lang=lang or None, servings=keep) }}">&larr; Back to recipe</a>
+  <button class="btn primary" id="btn-print" type="button">Print</button>
+</div>
+
+{% set serving_text = recipe.servings if (recipe.servings and chosen == base) else (('Serves ' ~ (chosen|qty)) if chosen else recipe.servings) %}
+
+<article class="sheet print-sheet">
+  <h1>{{ recipe.title }}</h1>
+  <p class="sheet-meta">
+    {% if recipe.category %}{{ recipe.category }}{% endif %}
+    {% if serving_text %}{% if recipe.category %} &middot; {% endif %}{{ serving_text }}{% endif %}
+    {% if recipe.prep_time %}{% if recipe.category or serving_text %} &middot; {% endif %}Prep {{ recipe.prep_time }}{% endif %}
+    {% if recipe.cook_time %}{% if recipe.category or serving_text or recipe.prep_time %} &middot; {% endif %}Cook {{ recipe.cook_time }}{% endif %}
+  </p>
+
+  {% if recipe.description %}<p class="sheet-desc">{{ recipe.description }}</p>{% endif %}
+
+  <div class="sheet-cols">
+    <section>
+      <h2>Ingredients</h2>
+      <ul class="sheet-ingredients">
+        {% for ing in ingredients %}
+          {% if ing.kind == 'section' %}
+            <li class="ing-section"><span>{{ ing.title or ing.name }}</span></li>
+          {% else %}
+            <li>{{ ing.display_qty_text }}{% if ing.display_unit %} {{ ing.display_unit }}{% endif %} {{ ing.display_name or ing.name or ing.item }}</li>
+          {% endif %}
+        {% endfor %}
+      </ul>
+    </section>
+    <section>
+      <h2>Method</h2>
+      {% for block in recipe.instructions|method_blocks %}
+        {% if block.type == 'hr' %}
+          <hr class="method-rule">
+        {% else %}
+          <p class="method-para">{{ block.text }}</p>
+        {% endif %}
+      {% endfor %}
+    </section>
+  </div>
+
+  {% if recipe.notes %}<p class="sheet-notes">{{ recipe.notes }}</p>{% endif %}
+</article>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("btn-print").addEventListener("click", function () {
+  window.print();
+});
+</script>
+{% endblock %}

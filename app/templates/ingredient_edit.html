@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Cookbook: {% if item_id %}Edit ingredient{% else %}New ingredient{% endif %}{% endblock %}
+{% block content %}
+
+<div class="editor-head">
+  <h1>{% if item_id %}Edit ingredient{% else %}New ingredient{% endif %}</h1>
+  <div class="actions">
+    <a class="btn ghost" href="{{ url_for('ingredients_list') }}">Back to database</a>
+  </div>
+</div>
+
+<form class="catalog-form" method="post"
+      action="{% if item_id %}{{ url_for('ingredient_edit', item_id=item_id) }}{% else %}{{ url_for('ingredient_new') }}{% endif %}">
+  <div class="panel-grid">
+    <label class="field wide">
+      <span>Name</span>
+      <input type="text" name="name" required autofocus
+             value="{{ item.name if item else '' }}"
+             placeholder="e.g. cibule / onion">
+    </label>
+
+    <label class="field">
+      <span>Language</span>
+      <select name="language">
+        <option value="cs" {% if (item.language if item else 'cs') == 'cs' %}selected{% endif %}>Czech</option>
+        <option value="en" {% if item and item.language == 'en' %}selected{% endif %}>English</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Category</span>
+      <input type="text" name="category" list="catalog-categories"
+             value="{{ item.category if item else '' }}"
+             placeholder="Produce, Dairy, Pantry&hellip;">
+      <datalist id="catalog-categories">
+        {% for cat in categories %}<option value="{{ cat }}">{% endfor %}
+      </datalist>
+    </label>
+
+    <label class="field">
+      <span>Group key</span>
+      <input type="text" name="group_key" value="{{ item.group_key if item else '' }}"
+             placeholder="auto from name">
+    </label>
+
+    <label class="field">
+      <span>Default unit</span>
+      <input type="text" name="default_unit" list="catalog-units"
+             value="{{ item.default_unit if item else '' }}" placeholder="g, ks, piece&hellip;">
+      <datalist id="catalog-units">
+        {% for unit in units %}<option value="{{ unit }}">{% endfor %}
+      </datalist>
+    </label>
+
+    <label class="field wide">
+      <span>Aliases <em>(separate with | or comma)</em></span>
+      <input type="text" name="aliases" value="{{ item.aliases if item else '' }}"
+             placeholder="onions, cibulka, cibuli">
+    </label>
+
+    <label class="field">
+      <span>Density <em>(g/ml, optional)</em></span>
+      <input type="number" name="density" step="any" min="0"
+             value="{{ item.density if item and item.density is not none else '' }}"
+             placeholder="0.53">
+    </label>
+  </div>
+
+  <p class="hint-inline">
+    The group key is what makes different names and translations share one shopping
+    line — for example <code>cibule</code>, <code>onion</code> and
+    <code>onions</code>. Leave it blank to generate it from the name.
+  </p>
+
+  <div class="editor-foot">
+    <button class="btn primary" type="submit">Save ingredient</button>
+    <a class="btn ghost" href="{{ url_for('ingredients_list') }}">Cancel</a>
+  </div>
+</form>
+
+{% if item_id %}
+<form method="post" action="{{ url_for('ingredient_delete', item_id=item_id) }}"
+      onsubmit="return confirm('Delete this ingredient? Used entries cannot be deleted.');"
+      class="delete-form">
+  <button class="btn danger" type="submit">Delete ingredient</button>
+</form>
+{% endif %}
+
+{% endblock %}

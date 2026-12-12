@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Cookbook: Ingredients{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Ingredient database</h1>
+    <p class="meta">{{ total }} ingredient{% if total != 1 %}s{% endif %}</p>
+  </div>
+  <div class="actions">
+    <a class="btn primary" href="{{ url_for('ingredient_new') }}">+ Add ingredient</a>
+  </div>
+</div>
+
+<form class="ing-filter" method="get" action="{{ url_for('ingredients_list') }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search names, aliases, groups or categories&hellip;">
+  <select name="language">
+    <option value="">All languages</option>
+    <option value="cs" {% if language == 'cs' %}selected{% endif %}>Czech</option>
+    <option value="en" {% if language == 'en' %}selected{% endif %}>English</option>
+  </select>
+  <select name="category">
+    <option value="">All categories</option>
+    {% for item in categories %}
+      <option value="{{ item }}" {% if item == category %}selected{% endif %}>{{ item }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn" type="submit">Filter</button>
+  {% if q or language or category %}
+    <a class="btn ghost" href="{{ url_for('ingredients_list') }}">Clear</a>
+  {% endif %}
+</form>
+
+{% if not rows %}
+  <div class="empty-state">
+    <p>No ingredients match that search.</p>
+    <p><a class="btn primary" href="{{ url_for('ingredient_new') }}">Add one</a></p>
+  </div>
+{% else %}
+  <div class="table-wrap">
+    <table class="ing-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Lang</th>
+          <th>Category</th>
+          <th>Group</th>
+          <th>Unit</th>
+          <th>Aliases</th>
+          <th>Used</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in rows %}
+          <tr>
+            <td><a class="ing-name-link" href="{{ url_for('ingredient_edit', item_id=item.id) }}">{{ item.name }}</a></td>
+            <td><span class="lang-badge">{{ item.language|upper or '—' }}</span></td>
+            <td>{{ item.category or '—' }}</td>
+            <td class="muted-cell">{{ item.group_key or '—' }}</td>
+            <td>{{ item.default_unit or '—' }}</td>
+            <td class="aliases-cell">{{ item.aliases|replace('|', ', ') or '—' }}</td>
+            <td class="usage-cell">
+              {% if item.recipe_count %}{{ item.recipe_count }} recipe{% if item.recipe_count != 1 %}s{% endif %}{% endif %}
+              {% if item.recipe_count and item.shopping_count %} &middot; {% endif %}
+              {% if item.shopping_count %}shopping{% endif %}
+              {% if not item.recipe_count and not item.shopping_count %}&mdash;{% endif %}
+            </td>
+            <td class="row-actions">
+              <a class="mini-link" href="{{ url_for('ingredient_edit', item_id=item.id) }}">Edit</a>
+              <form method="post" action="{{ url_for('ingredient_delete', item_id=item.id) }}"
+                    class="inline-form"
+                    onsubmit="return confirm('Delete this ingredient?');">
+                <button class="mini" type="submit" title="Delete">&times;</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+
+{% endblock %}

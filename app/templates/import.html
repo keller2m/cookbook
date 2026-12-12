@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Cookbook: Import{% endblock %}
+{% block content %}
+
+<div class="narrow">
+  <h1>Import from a URL</h1>
+  <p class="lede">
+    Paste the address of a recipe page. Most recipe sites publish their data in
+    schema.org format, which the app reads directly &mdash; ingredients, method,
+    servings and timings.
+  </p>
+
+  {% if error %}
+    <div class="error"><strong>Couldn't import that.</strong> {{ error }}</div>
+  {% endif %}
+
+  <form class="import-form" method="post" action="{{ url_for('import_page') }}">
+    <input type="hidden" name="detect_sections_present" value="1">
+    <input type="url" name="url" value="{{ url or '' }}" required
+           placeholder="https://example.com/recipe/...">
+    <label class="import-toggle">
+      <input type="checkbox" name="detect_sections" value="1" checked>
+      Detect ingredient sections
+    </label>
+    <button class="btn primary" type="submit">Fetch recipe</button>
+  </form>
+
+  <div class="hint-block">
+    <h2>What works well</h2>
+    <ul>
+      <li>Sites with structured recipe data (BBC Good Food, NYT Cooking, most
+          food blogs) &mdash; this covers the large majority.</li>
+      <li>Pages using microdata instead of JSON-LD.</li>
+    </ul>
+    <h2>What may not</h2>
+    <ul>
+      <li>Pages rendered entirely by JavaScript, or behind a paywall/login.</li>
+      <li>Recipes written only as free prose with no markup &mdash; you'll get an error
+          rather than a half-filled form.</li>
+    </ul>
+    <p>If a fetch fails, copy the recipe into <a href="{{ url_for('new_recipe') }}">New recipe</a>
+       instead.</p>
+  </div>
+</div>
+
+{% endblock %}

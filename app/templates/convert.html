@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Cookbook: Unit converter{% endblock %}
+{% block content %}
+
+<div class="convert-wrap">
+  <h1>Unit converter</h1>
+  <p class="lede">
+    Metric-first, but it works both ways. Convert grams, kilograms, millilitres and
+    litres, or spoon and cup measures. For weight &harr; volume conversions, pick an
+    ingredient so its density can be used.
+  </p>
+
+  <form class="convert-form" method="get" action="{{ url_for('convert_page') }}">
+    <label class="field small">
+      <span>Amount</span>
+      <input type="text" name="qty" value="{{ qty }}" inputmode="decimal" required>
+    </label>
+
+    <label class="field">
+      <span>From</span>
+      <select name="from">
+        {% for dimension, items in groups.items() %}
+          <optgroup label="{{ dimension|replace('_', ' ')|title }}">
+            {% for unit in items %}
+              <option value="{{ unit.name }}" {% if unit.name == from_unit %}selected{% endif %}>{{ unit.name }}</option>
+            {% endfor %}
+          </optgroup>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="field">
+      <span>To</span>
+      <select name="to">
+        {% for dimension, items in groups.items() %}
+          <optgroup label="{{ dimension|replace('_', ' ')|title }}">
+            {% for unit in items %}
+              <option value="{{ unit.name }}" {% if unit.name == to_unit %}selected{% endif %}>{{ unit.name }}</option>
+            {% endfor %}
+          </optgroup>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Ingredient <em>(optional)</em></span>
+      <select name="ingredient">
+        <option value="">&mdash; only for weight &harr; volume &mdash;</option>
+        {% for item in catalog %}
+          <option value="{{ item.name }}" {% if item.name == ingredient %}selected{% endif %}>{{ item.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <button class="btn primary" type="submit">Convert</button>
+  </form>
+
+  {% if error %}
+    <div class="error">{{ error }}</div>
+  {% elif result %}
+    <div class="convert-result">
+      <span class="convert-from">{{ qty }} {{ from_unit }} =</span>
+      <strong>{{ result }} {{ to_unit }}</strong>
+      {% if ingredient %}<span class="convert-note">using {{ ingredient }}</span>{% endif %}
+    </div>
+  {% endif %}
+
+  <div class="convert-grid">
+    <section class="panel">
+      <h2>Metric reference</h2>
+      <table class="convert-table">
+        <tbody>
+          {% for unit in units if unit.dimension == 'volume' %}
+            <tr><th>1 {{ unit.name }}</th><td>{{ unit.factor|number }} ml</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    <section class="panel">
+      <h2>Weight</h2>
+      <table class="convert-table">
+        <tbody>
+          {% for unit in units if unit.dimension == 'mass' %}
+            <tr><th>1 {{ unit.name }}</th><td>{{ unit.factor|number }} g</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="panel convert-help">
+    <h2>Notes</h2>
+    <p>Spoon and cup conversions use metric kitchen measures: 1 tsp = 5 ml,
+      1 tbsp = 15 ml, 1 cup = 250 ml. US fluid ounces, pints and gallons are
+      converted at their US values.</p>
+    <p>Weight and volume are different things, so converting between them needs
+      an ingredient. The densities are typical kitchen averages, not laboratory
+      values.</p>
+  </section>
+</div>
+
+{% endblock %}

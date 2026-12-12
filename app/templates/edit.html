@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+{% block title %}Cookbook: {% if recipe and recipe.id %}Edit recipe{% else %}New recipe{% endif %}{% endblock %}
+{% block content %}
+
+{% if imported %}
+  <div class="banner">
+    <strong>Imported from URL.</strong> Check the text, set a category, then save.
+    <span class="banner-src">{{ recipe.source_url }}</span>
+  </div>
+{% endif %}
+
+<form class="editor" method="post"
+      action="{% if recipe and recipe.id %}{{ url_for('edit_recipe', rid=recipe.id) }}{% else %}{{ url_for('new_recipe') }}{% endif %}">
+
+  <div class="editor-head">
+    <h1>{% if recipe and recipe.id %}Edit recipe{% else %}New recipe{% endif %}</h1>
+    <div class="actions">
+      {% if recipe and recipe.id %}
+        <a class="btn ghost" href="{{ url_for('recipe_view', rid=recipe.id) }}">Cancel</a>
+      {% endif %}
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </div>
+
+  <div class="panel-grid">
+    <label class="field wide">
+      <span>Title</span>
+      <input type="text" name="title" value="{{ recipe.title if recipe else '' }}" required autofocus>
+    </label>
+
+    <label class="field">
+      <span>Category</span>
+      <input type="text" name="category" list="cat-list" value="{{ recipe.category if recipe else '' }}"
+             placeholder="Dinner, Soup, Baking&hellip;">
+      <datalist id="cat-list">
+        {% for c in categories %}<option value="{{ c }}">{% endfor %}
+        <option value="Breakfast"><option value="Lunch"><option value="Dinner">
+        <option value="Soup"><option value="Salad"><option value="Side">
+        <option value="Baking"><option value="Dessert"><option value="Drink">
+      </datalist>
+    </label>
+
+    <label class="field small">
+      <span>Portions</span>
+      <input type="number" name="servings_num" min="0.5" max="99" step="0.5"
+             value="{{ '%g'|format(recipe.servings_num) if recipe and recipe.servings_num else '' }}"
+             placeholder="4">
+    </label>
+
+    <label class="field">
+      <span>Yield label <em>(optional)</em></span>
+      <input type="text" name="servings" value="{{ recipe.servings if recipe else '' }}"
+             placeholder="Makes 8 pancakes">
+    </label>
+
+    <label class="field small">
+      <span>Prep</span>
+      <input type="text" name="prep_time" value="{{ recipe.prep_time if recipe else '' }}" placeholder="15 min">
+    </label>
+
+    <label class="field small">
+      <span>Cook</span>
+      <input type="text" name="cook_time" value="{{ recipe.cook_time if recipe else '' }}" placeholder="30 min">
+    </label>
+  </div>
+
+  <label class="field wide">
+    <span>Description</span>
+    <input type="text" name="description" value="{{ recipe.description if recipe else '' }}"
+           placeholder="One line about the dish">
+  </label>
+
+  <div class="field wide ingredient-field">
+    <span>Ingredients</span>
+    <div class="ing-head">
+      <span class="ing-col-grip"></span>
+      <span class="ing-col-qty">Qty</span>
+      <span class="ing-col-unit">Unit</span>
+      <span class="ing-col-name">Ingredient</span>
+      <span class="ing-col-gap"></span>
+    </div>
+    <div id="ingredient-rows">
+      {% if ingredient_rows %}
+        {% for ing in ingredient_rows %}
+          {% if ing.kind == 'section' %}
+          <div class="ing-row section-row">
+            <span class="ing-grip" title="Drag to reorder" aria-hidden="true">⠿</span>
+            <input type="hidden" name="ing_type" value="section">
+            <input type="hidden" name="ing_qty" value="">
+            <input type="hidden" name="ing_unit" value="">
+            <input type="hidden" name="ing_canonical" value="">
+            <div class="section-input">
+              <span class="section-label">Section</span>
+              <input class="ing-name" type="text" name="ing_name"
+                     value="{{ ing.name or '' }}" placeholder="Section title, e.g. Sauce">
+            </div>
+            <div class="ing-tools">
+              <button class="ing-move up" type="button" title="Move section up" aria-label="Move section up">&#8593;</button>
+              <button class="ing-move down" type="button" title="Move section down" aria-label="Move section down">&#8595;</button>
+              <button class="ing-remove" type="button" title="Remove section">&times;</button>
+            </div>
+          </div>
+          {% else %}
+          <div class="ing-row">
+            <span class="ing-grip" title="Drag to reorder" aria-hidden="true">⠿</span>
+            <input type="hidden" name="ing_type" value="ingredient">
+            <input class="ing-qty" type="number" step="any" min="0"
+                   name="ing_qty" value="{{ '%g'|format(ing.qty) if ing.qty is not none else '' }}"
+                   placeholder="qty">
+            <div class="ac-wrap unit-wrap">
+              <input class="ing-unit ac-input" type="text" name="ing_unit"
+                     value="{{ ing.unit or '' }}" placeholder="unit" autocomplete="off"
+                     data-kind="units">
+            </div>
+            <div class="ac-wrap name-wrap">
+              <input class="ing-name ac-input" type="text" name="ing_name"
+                     value="{{ ing.name or '' }}" placeholder="ingredient" autocomplete="off"
+                     data-kind="ingredients">
+              <button class="ing-db {% if ing.canonical_id %}matched{% endif %}"
+                      type="button"
+                      title="{% if ing.canonical_id %}Matched in ingredient database{% else %}Add to ingredient database{% endif %}"
+                      {% if ing.canonical_id %}disabled{% endif %}>
+                {% if ing.canonical_id %}&#10003;{% else %}+{% endif %}
+              </button>
+            </div>
+            <input class="ing-canonical" type="hidden" name="ing_canonical"
+                   value="{{ ing.canonical_id or '' }}">
+            <div class="ing-tools">
+              <button class="ing-move up" type="button" title="Move up" aria-label="Move ingredient up">&#8593;</button>
+              <button class="ing-move down" type="button" title="Move down" aria-label="Move ingredient down">&#8595;</button>
+              <button class="ing-remove" type="button" title="Remove ingredient">&times;</button>
+            </div>
+          </div>
+          {% endif %}
+        {% endfor %}
+      {% else %}
+        {% for i in range(3) %}
+          <div class="ing-row">
+            <span class="ing-grip" title="Drag to reorder" aria-hidden="true">⠿</span>
+            <input type="hidden" name="ing_type" value="ingredient">
+            <input class="ing-qty" type="number" step="any" min="0"
+                   name="ing_qty" placeholder="qty">
+            <div class="ac-wrap unit-wrap">
+              <input class="ing-unit ac-input" type="text" name="ing_unit"
+                     placeholder="unit" autocomplete="off" data-kind="units">
+            </div>
+            <div class="ac-wrap name-wrap">
+              <input class="ing-name ac-input" type="text" name="ing_name"
+                     placeholder="ingredient" autocomplete="off" data-kind="ingredients">
+              <button class="ing-db" type="button"
+                      title="Add to ingredient database">+</button>
+            </div>
+            <input class="ing-canonical" type="hidden" name="ing_canonical" value="">
+            <div class="ing-tools">
+              <button class="ing-move up" type="button" title="Move up" aria-label="Move ingredient up">&#8593;</button>
+              <button class="ing-move down" type="button" title="Move down" aria-label="Move ingredient down">&#8595;</button>
+              <button class="ing-remove" type="button" title="Remove ingredient">&times;</button>
+            </div>
+          </div>
+        {% endfor %}
+      {% endif %}
+    </div>
+    <div class="ing-actions">
+      <button class="btn small" type="button" id="add-ingredient">+ Add ingredient</button>
+      <button class="btn small" type="button" id="add-section">+ Add section</button>
+      <span class="hint-inline">Type a name or unit to see suggestions from the
+        standard ingredient list. Quantities and names are optional.
+        Use <strong>+</strong> beside an unmatched name to add it to the database.</span>
+      <a class="hint-inline" href="{{ url_for('ingredients_list') }}">Manage ingredient database</a>
+    </div>
+  </div>
+
+  <template id="ingredient-template">
+    <div class="ing-row">
+      <span class="ing-grip" title="Drag to reorder" aria-hidden="true">⠿</span>
+      <input type="hidden" name="ing_type" value="ingredient">
+      <input class="ing-qty" type="number" step="any" min="0"
+             name="ing_qty" placeholder="qty">
+      <div class="ac-wrap unit-wrap">
+        <input class="ing-unit ac-input" type="text" name="ing_unit"
+               placeholder="unit" autocomplete="off" data-kind="units">
+      </div>
+      <div class="ac-wrap name-wrap">
+        <input class="ing-name ac-input" type="text" name="ing_name"
+               placeholder="ingredient" autocomplete="off" data-kind="ingredients">
+        <button class="ing-db" type="button"
+                title="Add to ingredient database">+</button>
+      </div>
+      <input class="ing-canonical" type="hidden" name="ing_canonical" value="">
+      <div class="ing-tools">
+        <button class="ing-move up" type="button" title="Move up" aria-label="Move ingredient up">&#8593;</button>
+        <button class="ing-move down" type="button" title="Move down" aria-label="Move ingredient down">&#8595;</button>
+        <button class="ing-remove" type="button" title="Remove ingredient">&times;</button>
+      </div>
+    </div>
+  </template>
+
+  <template id="section-template">
+    <div class="ing-row section-row">
+      <span class="ing-grip" title="Drag to reorder" aria-hidden="true">⠿</span>
+      <input type="hidden" name="ing_type" value="section">
+      <input type="hidden" name="ing_qty" value="">
+      <input type="hidden" name="ing_unit" value="">
+      <input type="hidden" name="ing_canonical" value="">
+      <div class="section-input">
+        <span class="section-label">Section</span>
+        <input class="ing-name" type="text" name="ing_name"
+               placeholder="Section title, e.g. Sauce">
+      </div>
+      <div class="ing-tools">
+        <button class="ing-move up" type="button" title="Move section up" aria-label="Move section up">&#8593;</button>
+        <button class="ing-move down" type="button" title="Move section down" aria-label="Move section down">&#8595;</button>
+        <button class="ing-remove" type="button" title="Remove section">&times;</button>
+      </div>
+    </div>
+  </template>
+
+  <label class="field wide">
+    <span>Method</span>
+    <textarea name="instructions" rows="12"
+              placeholder="Step one…&#10;&#10;Step two…">{{ recipe.instructions if recipe else '' }}</textarea>
+  </label>
+  <p class="hint-inline editor-hint">Leave a blank line for a new paragraph.
+    Put <code>---</code> on its own line for a divider. Single line breaks
+    inside a paragraph are kept.</p>
+
+  <label class="field wide">
+    <span>Notes</span>
+    <input type="text" name="notes" value="{{ recipe.notes if recipe else '' }}"
+           placeholder="Swaps, storage, timing…">
+  </label>
+
+  <div class="panel-grid">
+    <label class="field wide">
+      <span>Source URL</span>
+      <input type="url" name="source_url" value="{{ recipe.source_url if recipe else '' }}">
+    </label>
+    <label class="field wide">
+      <span>Image URL</span>
+      <input type="url" name="image_url" value="{{ recipe.image_url if recipe else '' }}">
+    </label>
+  </div>
+
+  <div class="editor-foot">
+    {% if recipe and recipe.id %}
+      <a class="btn ghost" href="{{ url_for('recipe_view', rid=recipe.id) }}">Cancel</a>
+    {% endif %}
+    <button class="btn primary" type="submit">Save recipe</button>
+  </div>
+</form>
+
+{% if recipe and recipe.id %}
+<form method="post" action="{{ url_for('delete_recipe', rid=recipe.id) }}"
+      onsubmit="return confirm('Delete this recipe permanently?');" class="delete-form">
+  <button class="btn danger" type="submit">Delete recipe</button>
+</form>
+{% endif %}
+
+<dialog class="catalog-dialog" id="catalog-dialog">
+  <form id="catalog-dialog-form">
+    <h2>Add to ingredient database</h2>
+    <p class="hint-inline">The ingredient is added to the shared database and
+      matched to this recipe row.</p>
+    <div class="panel-grid">
+      <label class="field wide">
+        <span>Name</span>
+        <input type="text" id="catalog-name" required>
+      </label>
+      <label class="field">
+        <span>Language</span>
+        <select id="catalog-language">
+          <option value="cs">Czech</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Category</span>
+        <input type="text" id="catalog-category" list="catalog-categories"
+               placeholder="Produce, Pantry&hellip;">
+        <datalist id="catalog-categories">
+          {% for cat in catalog_categories %}<option value="{{ cat }}">{% endfor %}
+        </datalist>
+      </label>
+      <label class="field">
+        <span>Default unit</span>
+        <input type="text" id="catalog-unit" list="catalog-units" placeholder="g, ks&hellip;">
+        <datalist id="catalog-units">
+          {% for unit in unit_names %}<option value="{{ unit }}">{% endfor %}
+        </datalist>
+      </label>
+      <label class="field wide">
+        <span>Aliases <em>(separate with | or comma)</em></span>
+        <input type="text" id="catalog-aliases" placeholder="plural or other spellings">
+      </label>
+    </div>
+    <p class="catalog-status" id="catalog-status"></p>
+    <div class="dialog-actions">
+      <button class="btn ghost" type="button" id="catalog-cancel">Cancel</button>
+      <button class="btn primary" type="button" id="catalog-save">Add ingredient</button>
+    </div>
+  </form>
+</dialog>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='editor.js') }}?v={{ asset_version }}"></script>
+{% endblock %}

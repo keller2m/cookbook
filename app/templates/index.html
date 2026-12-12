@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Cookbook: Library{% endblock %}
+{% block content %}
+
+<div class="library-head">
+  <div class="search-wrap">
+    <form class="search no-print" method="get" action="{{ url_for('index') }}" autocomplete="off">
+      <input type="search" name="q" id="search-input" value="{{ q }}" autocomplete="off"
+             placeholder="Search recipes, ingredients or method&hellip;">
+      {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+      {% if favorites %}<input type="hidden" name="fav" value="1">{% endif %}
+      <button class="btn" type="submit">Search</button>
+      {% if q or category or favorites %}<a class="btn ghost" href="{{ url_for('index') }}">Clear</a>{% endif %}
+    </form>
+    <div class="search-results" id="search-results" hidden></div>
+  </div>
+  <p class="count">{{ total }} recipe{% if total != 1 %}s{% endif %}</p>
+</div>
+
+<div class="chips no-print">
+  <a class="chip {% if not category and not favorites %}active{% endif %}"
+     href="{{ url_for('index', q=q or None) }}">All</a>
+  <a class="chip {% if favorites %}active{% endif %}"
+     href="{{ url_for('index', q=q or None, fav='1') }}">&#9733; Favourites</a>
+  {% for c in categories %}
+    <a class="chip {% if c == category %}active{% endif %}"
+       href="{{ url_for('index', q=q or None, category=c) }}">{{ c }}</a>
+  {% endfor %}
+</div>
+
+{% if not tree %}
+  <div class="empty-state">
+    <p>Nothing here yet.</p>
+    <p><a class="btn primary" href="{{ url_for('new_recipe') }}">Add a recipe</a>
+       or <a href="{{ url_for('import_page') }}">import one from a URL</a>.</p>
+  </div>
+{% endif %}
+
+{% for group, recipes in tree.items() %}
+  <section class="group">
+    <h2 class="group-name">{{ group }}</h2>
+    <div class="cards">
+      {% for r in recipes %}
+        <a class="card" href="{{ url_for('recipe_view', rid=r.id) }}">
+          {% if r.image_url %}
+            <span class="card-thumb"><img src="{{ r.image_url }}" alt="" loading="lazy"
+                 referrerpolicy="no-referrer"></span>
+          {% endif %}
+          <span class="card-title">
+            {% if r.favorite %}<span class="star">&#9733;</span>{% endif %}
+            {{ r.title }}
+          </span>
+          <span class="card-meta">
+            {% if r.servings %}{{ r.servings }}{% elif r.servings_num %}Serves {{ r.servings_num|qty }}{% endif %}
+            {% if (r.servings or r.servings_num) and (r.prep_time or r.cook_time) %} &middot; {% endif %}
+            {% if r.prep_time %}{{ r.prep_time }} prep{% endif %}
+            {% if r.prep_time and r.cook_time %} &middot; {% endif %}
+            {% if r.cook_time %}{{ r.cook_time }} cook{% endif %}
+            {% if r.languages %}
+              <span class="lang-badges">
+                {% for code in r.languages.split(',') %}
+                  <span class="lang-badge">{{ code|upper }}</span>
+                {% endfor %}
+              </span>
+            {% endif %}
+          </span>
+          {% if r.description %}<span class="card-desc">{{ r.description }}</span>{% endif %}
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endfor %}
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='search.js') }}?v={{ asset_version }}"></script>
+{% endblock %}

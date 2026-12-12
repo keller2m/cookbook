@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}Cookbook: {{ recipe.title }}{% endblock %}
+{% block content %}
+
+{% set keep = ('%g'|format(chosen)) if chosen and chosen != base else None %}
+
+<div class="recipe-head no-print">
+  <div class="recipe-identity">
+    <h1>{{ recipe.title }}</h1>
+    <p class="meta">
+      {% if recipe.category %}<span class="pill">{{ recipe.category }}</span>{% endif %}
+      {% if recipe.servings or base %}
+      <span class="pill" id="servings-pill"
+            data-label="{% if recipe.servings %}{% if recipe.servings.isdigit() %}Serves {% endif %}{{ recipe.servings }}{% elif base %}Serves {{ base|qty }}{% endif %}">
+        {% if chosen and chosen != base %}Serves {{ chosen|qty }}
+        {% elif recipe.servings %}{% if recipe.servings.isdigit() %}Serves {% endif %}{{ recipe.servings }}
+        {% elif base %}Serves {{ chosen|qty }}{% endif %}
+      </span>
+      {% endif %}
+      {% if recipe.prep_time %}<span class="pill">Prep {{ recipe.prep_time }}</span>{% endif %}
+      {% if recipe.cook_time %}<span class="pill">Cook {{ recipe.cook_time }}</span>{% endif %}
+    </p>
+
+    {% if base %}
+      <div class="portions" data-base="{{ base }}" data-chosen="{{ chosen }}">
+        <button class="step" type="button" data-step="-1" aria-label="Fewer portions">&minus;</button>
+        <input id="portions-input" type="number" min="0.5" max="99" step="0.5"
+               value="{{ '%g'|format(chosen) }}" aria-label="Number of portions">
+        <button class="step" type="button" data-step="1" aria-label="More portions">+</button>
+        <span class="portions-word">portions</span>
+        <button class="link-reset" type="button" id="portions-reset"
+                {% if chosen == base %}hidden{% endif %}>reset</button>
+      </div>
+    {% else %}
+      <a class="portion-set no-print" href="{{ url_for('edit_recipe', rid=recipe.id) }}">
+        Set a portion count to scale this recipe
+      </a>
+    {% endif %}
+  </div>
+  <div class="actions">
+    <form method="post" action="{{ url_for('favorite', rid=recipe.id) }}" class="inline-form">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <button class="btn star-btn {% if recipe.favorite %}on{% endif %}" type="submit"
+              title="{% if recipe.favorite %}Remove from favourites{% else %}Add to favourites{% endif %}">
+        {% if recipe.favorite %}&#9733;{% else %}&#9734;{% endif %}
+      </button>
+    </form>
+    <a class="btn" href="{{ url_for('edit_recipe', rid=recipe.id) }}">Edit</a>
+    <a class="btn" id="print-link"
+       href="{{ url_for('recipe_print', rid=recipe.id, lang=lang or None, servings=keep) }}">Print</a>
+    <form method="post" action="{{ url_for('add_recipe_to_shopping', rid=recipe.id) }}"
+          class="inline-form" id="shopping-form">
+      <input type="hidden" name="lang" value="{{ lang }}">
+      <input type="hidden" name="servings" id="shopping-servings"
+             value="{{ '%g'|format(chosen) if chosen else '' }}">
+      <button class="btn primary" type="submit">Add to shopping list</button>
+    </form>
+  </div>
+</div>
+
+<div class="lang-bar no-print">
+  <span class="lang-title">Language</span>
+  <a class="chip lang-chip {% if not lang %}active{% endif %}"
+     href="{{ url_for('recipe_view', rid=recipe.id, servings=keep) }}">Original</a>
+  {% for t in translations %}
+    <a class="chip lang-chip {% if t.language == lang %}active{% endif %}"
+       href="{{ url_for('recipe_view', rid=recipe.id, lang=t.language, servings=keep) }}">
+      {{ lang_labels.get(t.language, t.language|upper) }}
+    </a>
+  {% endfor %}
+  <details class="convert-box" id="convert-box">
+    <summary>Convert units</summary>
+    <div class="convert-body">
+      <div class="mini-convert">
+        <label class="conv-field">
+          <span>Amount</span>
+          <input id="conv-qty" type="text" inputmode="decimal" value="1">
+        </label>
+        <label class="conv-field">
+          <span>From</span>
+          <select id="conv-from">
+            {% for dimension, items in convert_groups.items() %}
+              <optgroup label="{{ dimension|replace('_', ' ')|title }}">
+                {% for unit in items %}
+                  <option value="{{ unit.name }}" {% if unit.name == 'cup' %}selected{% endif %}>{{ unit.name }}</option>
+                {% endfor %}
+              </optgroup>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="conv-field">
+          <span>To</span>
+          <select id="conv-to">
+            {% for dimension, items in convert_groups.items() %}
+              <optgroup label="{{ dimension|replace('_', ' ')|title }}">
+                {% for unit in items %}
+                  <option value="{{ unit.name }}" {% if unit.name == 'ml' %}selected{% endif %}>{{ unit.name }}</option>
+                {% endfor %}
+              </optgroup>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="conv-field conv-ingredient">
+          <span>Ingredient</span>
+          <select id="conv-ingredient">
+            <option value="">&mdash; for weight &harr; volume &mdash;</option>
+            {% for item in convert_catalog %}
+              <option value="{{ item.name }}">{{ item.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="conv-out" id="conv-result">1 cup = 250 ml</div>
+      <p class="conv-hint">Weight and volume are different things; cross-converting
+        needs an ingredient with a known density.</p>
+    </div>
+  </details>
+  <details class="translate-box">
+    <summary>{% if translations %}Translate / manage{% else %}Translate this recipe{% endif %}</summary>
+    <div class="translate-body">
+      {% if ai_ready %}
+        <form method="post" action="{{ url_for('translate', rid=recipe.id) }}"
+              class="translate-form">
+          <input type="hidden" name="servings" value="{{ '%g'|format(chosen) if chosen else '' }}">
+          <label>Translate into
+            <select name="language">
+              {% for code, name in targets %}
+                <option value="{{ code }}"
+                  {% if (lang and code == lang) or (not lang and code == 'en') %}selected{% endif %}>
+                  {{ name }}
+                </option>
+              {% endfor %}
+            </select>
+          </label>
+          <button class="btn primary" type="submit">Translate</button>
+        </form>
+        <p class="hint">Uses the configured AI model, so it may take up to a minute.
+          Existing translations are replaced.</p>
+      {% else %}
+        <p class="hint">Translation is not configured. Set <code>OPENCODE_URL</code>
+          and <code>OPENCODE_TOKEN</code> for the app to enable it.</p>
+      {% endif %}
+
+      {% if translation %}
+        <div class="translate-current">
+          <span>Current translation: <strong>{{ lang_labels.get(translation.language, translation.language|upper) }}</strong>
+            <span class="muted">&middot; {{ translation.model or 'AI' }}</span></span>
+          <form method="post"
+                action="{{ url_for('delete_translation', rid=recipe.id, language=translation.language) }}"
+                onsubmit="return confirm('Delete this translation? The original recipe is not affected.');">
+            <button class="btn danger small" type="submit">Delete translation</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </details>
+</div>
+
+{% if translation and translation.updated_at < original.updated_at %}
+  <div class="notice no-print">
+    The original recipe has changed since this translation was made.
+    Re-translate to bring it up to date.
+  </div>
+{% endif %}
+
+{% if recipe.description %}
+  <p class="lede">{{ recipe.description }}</p>
+{% endif %}
+
+{% if recipe.image_url %}
+  <div class="recipe-hero">
+    <img src="{{ recipe.image_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+  </div>
+{% endif %}
+
+<div class="recipe-body">
+  <section class="panel">
+    <h2>Ingredients</h2>
+    <ul class="ingredients">
+      {% for ing in ingredients %}
+        {% if ing.kind == 'section' %}
+          <li class="ing-section"><span>{{ ing.title or ing.name }}</span></li>
+        {% else %}
+          <li>
+            <span class="ing-amount"
+                {% if ing.qty is not none %}data-qty="{{ ing.qty }}"{% endif %}
+                data-unit="{{ ing.unit }}"
+                data-unit-key="{{ ing.unit_key or ing.unit or '' }}"
+                data-dimension="{{ ing.dimension or '' }}"
+                data-base-name="{{ ing.base or ing.name or ing.item or '' }}"
+                data-cs="{{ '1' if ing.forms else '0' }}"
+                {% if ing.forms %}
+                  data-n-sg="{{ ing.forms.nom_sg }}"
+                  data-n-pl="{{ ing.forms.nom_pl }}"
+                  data-n-gs="{{ ing.forms.gen_sg }}"
+                  data-n-gp="{{ ing.forms.gen_pl }}"
+                  data-u-sg="{{ ing.unit_forms.nom_sg if ing.unit_forms else '' }}"
+                  data-u-pl="{{ ing.unit_forms.nom_pl if ing.unit_forms else '' }}"
+                  data-u-gs="{{ ing.unit_forms.gen_sg if ing.unit_forms else '' }}"
+                  data-u-gp="{{ ing.unit_forms.gen_pl if ing.unit_forms else '' }}"
+                  data-plural-only="{{ '1' if ing.forms.plural_only else '0' }}"
+                  data-ks="{{ 'gp' if ing.forms.ks == 'gen_pl' else 'gs' }}"
+                  data-prep="{{ ing.prep }}"
+                {% endif %}>{{ ing.display_qty_text }}{% if ing.display_unit %} {{ ing.display_unit }}{% endif %}</span>
+          <span class="ing-item">{{ ing.display_name or ing.name or ing.item }}</span>
+          {% if ing.dimension in ('mass', 'volume') %}
+            <button class="ing-convert" type="button" title="Convert this amount"
+                    aria-label="Convert this amount">&#8644;</button>
+          {% endif %}
+          </li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="panel method">
+    <h2>Method</h2>
+    {% for block in recipe.instructions|method_blocks %}
+      {% if block.type == 'hr' %}
+        <hr class="method-rule">
+      {% else %}
+        <p class="method-para">{{ block.text }}</p>
+      {% endif %}
+    {% endfor %}
+  </section>
+</div>
+
+{% if recipe.notes %}
+  <section class="panel notes">
+    <h2>Notes</h2>
+    <p>{{ recipe.notes }}</p>
+  </section>
+{% endif %}
+
+{% if recipe.source_url %}
+  <p class="source no-print">Source: <a href="{{ recipe.source_url }}" target="_blank" rel="noopener">{{ recipe.source_url }}</a></p>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='recipe.js') }}?v={{ asset_version }}"></script>
+{% endblock %}

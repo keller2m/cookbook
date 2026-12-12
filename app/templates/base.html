@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Cookbook{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ asset_version }}">
+</head>
+<body>
+<header class="topbar no-print">
+  <a class="brand" href="{{ url_for('index') }}"><span class="mark">&#9679;</span> Recipes</a>
+  <nav>
+    <a href="{{ url_for('index') }}">Library</a>
+    <a href="{{ url_for('shopping') }}">Shopping list</a>
+    <a href="{{ url_for('ingredients_list') }}">Ingredients</a>
+    <a href="{{ url_for('convert_page') }}">Converter</a>
+    <a href="{{ url_for('new_recipe') }}">New</a>
+    <a href="{{ url_for('import_page') }}">Import</a>
+    <a href="{{ url_for('export_json') }}">Export</a>
+  </nav>
+</header>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="flash no-print">
+      {% for category, m in messages %}
+        <span class="flash-msg{% if category == 'error' %} error{% endif %}">{{ m }}</span>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<main>
+{% block content %}{% endblock %}
+</main>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

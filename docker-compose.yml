@@ -1,0 +1,25 @@
+services:
+  recipes:
+    build: ./app
+    container_name: recipes
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      TZ: ${TZ:-UTC}
+      DB_PATH: /data/recipes.db
+      SECRET_KEY: ${SECRET_KEY:-change-me-please}
+      # Optional AI translation backend: an OpenCode server you run yourself.
+      # Leave OPENCODE_URL empty to disable translation.
+      OPENCODE_URL: ${OPENCODE_URL:-}
+      OPENCODE_TOKEN: ${OPENCODE_TOKEN:-}
+      OPENCODE_USER: ${OPENCODE_USER:-opencode}
+      OPENCODE_MODEL: ${OPENCODE_MODEL:-}
+      OPENCODE_PROVIDER: ${OPENCODE_PROVIDER:-}
+      OPENCODE_TIMEOUT: ${OPENCODE_TIMEOUT:-600}
+      AI_CHEAP_INPUT_MAX: ${AI_CHEAP_INPUT_MAX:-0.2}
+      AI_CHEAP_OUTPUT_MAX: ${AI_CHEAP_OUTPUT_MAX:-1.2}
+      AI_USAGE_GUARD_PERCENT: ${AI_USAGE_GUARD_PERCENT:-75}
+    ports:
+      - "${PORT:-8091}:8000"
+    volumes:
+      - ${DATA_DIR:-./data}:/data

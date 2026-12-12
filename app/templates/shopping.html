@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Cookbook: Shopping list{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Shopping list</h1>
+    <p class="meta">{{ unchecked|length }} to buy{% if checked %} &middot; {{ checked|length }} done{% endif %}</p>
+  </div>
+  <div class="actions">
+    {% if checked %}
+      <form method="post" action="{{ url_for('shopping_clear_checked') }}" class="inline-form">
+        <button class="btn ghost" type="submit">Clear checked</button>
+      </form>
+    {% endif %}
+    {% if total %}
+      <form method="post" action="{{ url_for('shopping_clear') }}" class="inline-form"
+            onsubmit="return confirm('Clear the whole shopping list?');">
+        <button class="btn danger" type="submit">Clear all</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<form class="shop-add" method="post" action="{{ url_for('shopping_add') }}">
+  <input type="text" name="item" placeholder="Add an item, e.g. 2 onions or 500 g mince" required>
+  <button class="btn primary" type="submit">Add</button>
+</form>
+
+{% if not total %}
+  <div class="empty-state">
+    <p>Empty for now.</p>
+    <p>Add items above, or open a recipe and press <strong>Add to shopping list</strong>.</p>
+  </div>
+{% endif %}
+
+{% if unchecked %}
+  <ul class="shop-list">
+    {% for item in unchecked %}
+      <li class="shop-item">
+        <form method="post" action="{{ url_for('shopping_toggle', item_id=item.id) }}" class="inline-form">
+          <button class="check" type="submit" title="Mark as bought">&#9744;</button>
+        </form>
+        <div class="shop-main">
+          <span class="shop-text">
+            {% if item.display_qty_text %}<span class="qty">{{ item.display_qty_text }}</span>{% endif %}
+            {% if item.display_unit %}<span class="qty">{{ item.display_unit }}</span>{% endif %}
+            {% if item.extra_display %}<span class="qty">+ {{ item.extra_display }}</span>{% endif %}
+            {{ item.display_item or item.item }}
+          </span>
+          {% if sources.get(item.id) %}
+            <span class="shop-sources">From: {{ sources.get(item.id)|join(', ') }}</span>
+          {% endif %}
+          {% if item.note %}<span class="shop-note">{{ item.note }}</span>{% endif %}
+        </div>
+        <form method="post" action="{{ url_for('shopping_delete', item_id=item.id) }}" class="inline-form">
+          <button class="mini" type="submit" title="Remove">&times;</button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
+{% if checked %}
+  <h2 class="group-name done-head">Done</h2>
+  <ul class="shop-list">
+    {% for item in checked %}
+      <li class="shop-item checked">
+        <form method="post" action="{{ url_for('shopping_toggle', item_id=item.id) }}" class="inline-form">
+          <button class="check" type="submit" title="Mark as not bought">&#9745;</button>
+        </form>
+        <div class="shop-main">
+          <span class="shop-text">
+            {% if item.display_qty_text %}<span class="qty">{{ item.display_qty_text }}</span>{% endif %}
+            {% if item.display_unit %}<span class="qty">{{ item.display_unit }}</span>{% endif %}
+            {% if item.extra_display %}<span class="qty">+ {{ item.extra_display }}</span>{% endif %}
+            {{ item.display_item or item.item }}
+          </span>
+          {% if sources.get(item.id) %}
+            <span class="shop-sources">From: {{ sources.get(item.id)|join(', ') }}</span>
+          {% endif %}
+          {% if item.note %}<span class="shop-note">{{ item.note }}</span>{% endif %}
+        </div>
+        <form method="post" action="{{ url_for('shopping_delete', item_id=item.id) }}" class="inline-form">
+          <button class="mini" type="submit" title="Remove">&times;</button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
+{% endblock %}

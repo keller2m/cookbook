@@ -1,0 +1,9 @@
+.env
+data/
+*.db
+*.db-shm
+*.db-wal
+backups/
+__pycache__/
+*.pyc
+.DS_Store
