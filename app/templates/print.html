@@ -9,14 +9,15 @@
 </div>
 
 {% set serving_text = recipe.servings if (recipe.servings and chosen == base) else (('Serves ' ~ (chosen|qty)) if chosen else recipe.servings) %}
+{% set category_text = categories|join(', ') %}
 
 <article class="sheet print-sheet">
   <h1>{{ recipe.title }}</h1>
   <p class="sheet-meta">
-    {% if recipe.category %}{{ recipe.category }}{% endif %}
-    {% if serving_text %}{% if recipe.category %} &middot; {% endif %}{{ serving_text }}{% endif %}
-    {% if recipe.prep_time %}{% if recipe.category or serving_text %} &middot; {% endif %}Prep {{ recipe.prep_time }}{% endif %}
-    {% if recipe.cook_time %}{% if recipe.category or serving_text or recipe.prep_time %} &middot; {% endif %}Cook {{ recipe.cook_time }}{% endif %}
+    {% if category_text %}{{ category_text }}{% endif %}
+    {% if serving_text %}{% if category_text %} &middot; {% endif %}{{ serving_text }}{% endif %}
+    {% if recipe.prep_time %}{% if category_text or serving_text %} &middot; {% endif %}Prep {{ recipe.prep_time }}{% endif %}
+    {% if recipe.cook_time %}{% if category_text or serving_text or recipe.prep_time %} &middot; {% endif %}Cook {{ recipe.cook_time }}{% endif %}
   </p>
 
   {% if recipe.description %}<p class="sheet-desc">{{ recipe.description }}</p>{% endif %}

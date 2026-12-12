@@ -29,9 +29,11 @@
     </label>
 
     <label class="field">
-      <span>Category</span>
-      <input type="text" name="category" list="cat-list" value="{{ recipe.category if recipe else '' }}"
-             placeholder="Dinner, Soup, Baking&hellip;">
+      <span>Categories</span>
+      <input type="text" name="category" id="category-input" list="cat-list"
+             value="{{ categories_text or '' }}"
+             placeholder="Dessert, Czech, Quick&hellip;">
+      <div class="category-chips" id="category-chips"></div>
       <datalist id="cat-list">
         {% for c in categories %}<option value="{{ c }}">{% endfor %}
         <option value="Breakfast"><option value="Lunch"><option value="Dinner">

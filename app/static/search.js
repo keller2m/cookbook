@@ -56,7 +56,9 @@
       return;
     }
     var html = results.map(function (r) {
-      var meta = [r.category, r.servings ? "serves " + r.servings : ""]
+      var categories = Array.isArray(r.categories)
+        ? r.categories.join(", ") : (r.category || "");
+      var meta = [categories, r.servings ? "serves " + r.servings : ""]
         .filter(Boolean).join(" \u00b7 ");
       return '<a class="sr-item" href="/recipe/' + r.id + '">' +
         '<span class="sr-title">' + mark(r.title, query) + "</span>" +

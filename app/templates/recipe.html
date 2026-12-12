@@ -8,7 +8,7 @@
   <div class="recipe-identity">
     <h1>{{ recipe.title }}</h1>
     <p class="meta">
-      {% if recipe.category %}<span class="pill">{{ recipe.category }}</span>{% endif %}
+      {% for c in categories %}<span class="pill">{{ c }}</span>{% endfor %}
       {% if recipe.servings or base %}
       <span class="pill" id="servings-pill"
             data-label="{% if recipe.servings %}{% if recipe.servings.isdigit() %}Serves {% endif %}{{ recipe.servings }}{% elif base %}Serves {{ base|qty }}{% endif %}">

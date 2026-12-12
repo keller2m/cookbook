@@ -160,6 +160,20 @@ CREATE TABLE IF NOT EXISTS recipe_ingredients (
 CREATE INDEX IF NOT EXISTS idx_recipe_ingredients
   ON recipe_ingredients(recipe_id);
 
+CREATE TABLE IF NOT EXISTS recipe_categories (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipe_id     INTEGER NOT NULL,
+  category      TEXT NOT NULL,
+  category_fold TEXT NOT NULL DEFAULT '',
+  position      INTEGER NOT NULL DEFAULT 0,
+  UNIQUE(recipe_id, category_fold),
+  FOREIGN KEY(recipe_id) REFERENCES recipes(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_recipe_categories_recipe
+  ON recipe_categories(recipe_id);
+CREATE INDEX IF NOT EXISTS idx_recipe_categories_fold
+  ON recipe_categories(category_fold);
+
 CREATE TABLE IF NOT EXISTS shopping_sources (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   shopping_id  INTEGER NOT NULL,
@@ -1084,6 +1098,22 @@ def _flatten(value):
     return ""
 
 
+def _flatten_values(value):
+    """Flatten schema.org values into a list without losing item boundaries."""
+    out = []
+    if isinstance(value, str):
+        out.append(value)
+    elif isinstance(value, list):
+        for item in value:
+            out.extend(_flatten_values(item))
+    elif isinstance(value, dict):
+        for key in ("name", "title", "text"):
+            if value.get(key):
+                out.append(str(value[key]))
+                break
+    return out
+
+
 def _image_url(value, base=""):
     if isinstance(value, str):
         return urljoin(base, value)
@@ -1530,6 +1560,8 @@ def import_recipe(url, detect_sections=True):
                 name = section_heading_name(text) if detect_sections else None
                 lines.append("## " + name if name else text)
             ingredients_text = "\n".join(lines)
+        categories = parse_categories(_flatten_values(
+            data.get("recipeCategory") or data.get("recipeCategories") or ""))
         return {
             "title": str(data.get("name") or "").strip(),
             "description": re.sub(r"<[^>]+>", "", str(data.get("description") or "")).strip(),
@@ -1537,6 +1569,8 @@ def import_recipe(url, detect_sections=True):
             "servings_num": parse_servings(_flatten(data.get("recipeYield"))),
             "prep_time": _iso_minutes(data.get("prepTime")),
             "cook_time": _iso_minutes(data.get("cookTime") or data.get("totalTime")),
+            "category": categories[0] if categories else "",
+            "categories": categories,
             "ingredients": ingredients_text,
             "instructions": _instructions_text(data.get("recipeInstructions")),
             "image_url": _image_url(data.get("image"), url),
@@ -1571,6 +1605,8 @@ def import_recipe(url, detect_sections=True):
             "servings_num": None,
             "prep_time": "",
             "cook_time": "",
+            "category": "",
+            "categories": [],
             "ingredients": ingredients_text,
             "instructions": "\n\n".join(instructions),
             "image_url": "",
@@ -1672,6 +1708,25 @@ def init_db():
                 pass
 
         seed_reference_data(conn)
+
+        # Keep the category join table and the legacy first-category column in
+        # step. Existing databases migrate their single category into one row.
+        grouped = {}
+        for recipe_id, category in conn.execute(
+                "SELECT recipe_id, category FROM recipe_categories "
+                "ORDER BY recipe_id, position, id"):
+            grouped.setdefault(recipe_id, []).append(category)
+        for rid, legacy in conn.execute("SELECT id, category FROM recipes"):
+            current = grouped.get(rid) or []
+            if not current and (legacy or "").strip():
+                conn.execute(
+                    "INSERT OR IGNORE INTO recipe_categories "
+                    "(recipe_id, category, category_fold, position) "
+                    "VALUES (?,?,?,0)", (rid, legacy.strip(), fold(legacy)))
+            elif current and legacy != current[0]:
+                conn.execute(
+                    "UPDATE recipes SET category=?, category_fold=? WHERE id=?",
+                    (current[0], fold(current[0]), rid))
 
         known = {row[0] for row in conn.execute(
             "SELECT DISTINCT recipe_id FROM recipe_ingredients")}
@@ -1804,10 +1859,65 @@ def _like(value):
                   .replace("_", "\\_")) + "%"
 
 
+def parse_categories(value):
+    """Split a category string or list, trimming blanks and case-insensitive dups."""
+    if isinstance(value, (list, tuple)):
+        parts = []
+        for item in value:
+            parts.extend(re.split(r"[,;]", str(item or "")))
+    else:
+        parts = re.split(r"[,;]", str(value or ""))
+    out = []
+    seen = set()
+    for part in parts:
+        name = _normalise_space(part)
+        if not name:
+            continue
+        key = fold(name)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(name)
+    return out
+
+
+def _recipe_categories(db, rid):
+    rows = db.execute(
+        "SELECT category FROM recipe_categories WHERE recipe_id=? "
+        "ORDER BY position, id", (rid,)).fetchall()
+    categories = [row["category"] for row in rows if row["category"]]
+    if not categories:
+        row = db.execute("SELECT category FROM recipes WHERE id=?",
+                         (rid,)).fetchone()
+        if row and row["category"]:
+            categories = [row["category"]]
+    return categories
+
+
+def _replace_recipe_categories(db, rid, categories):
+    db.execute("DELETE FROM recipe_categories WHERE recipe_id=?", (rid,))
+    for position, name in enumerate(categories):
+        db.execute(
+            "INSERT INTO recipe_categories (recipe_id, category, category_fold, "
+            "position) VALUES (?,?,?,?)",
+            (rid, name, fold(name), position))
+
+
 def _categories():
-    return [r[0] for r in get_db().execute(
-        "SELECT DISTINCT category FROM recipes WHERE category <> '' "
-        "ORDER BY category COLLATE NOCASE")]
+    rows = get_db().execute(
+        "SELECT category FROM recipe_categories WHERE category <> '' "
+        "UNION SELECT category FROM recipes WHERE category <> ''").fetchall()
+    values = []
+    seen = set()
+    for row in rows:
+        name = row[0]
+        key = fold(name)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        values.append(name)
+    values.sort(key=lambda value: fold(value))
+    return values
 
 
 def catalog_categories():
@@ -2058,14 +2168,20 @@ def index():
             "r.ingredients_fold LIKE ? ESCAPE '\\' OR "
             "r.instructions_fold LIKE ? ESCAPE '\\' OR "
             "r.category_fold LIKE ? ESCAPE '\\' OR EXISTS ("
+            "SELECT 1 FROM recipe_categories rc WHERE rc.recipe_id = r.id "
+            "AND rc.category_fold LIKE ? ESCAPE '\\') OR EXISTS ("
             "SELECT 1 FROM recipe_translations t WHERE t.recipe_id = r.id AND ("
             "t.title_fold LIKE ? ESCAPE '\\' OR "
             "t.ingredients_fold LIKE ? ESCAPE '\\' OR "
             "t.instructions_fold LIKE ? ESCAPE '\\')))")
-        args += [like] * 7
+        args += [like] * 8
     if category:
-        clauses.append("r.category = ?")
-        args.append(category)
+        key = fold(category)
+        clauses.append(
+            "(EXISTS (SELECT 1 FROM recipe_categories rc "
+            "WHERE rc.recipe_id = r.id AND rc.category_fold = ?) "
+            "OR r.category_fold = ?)")
+        args += [key, key]
     if favorites:
         clauses.append("r.favorite = 1")
     sql = ("SELECT r.*, (SELECT GROUP_CONCAT(language) FROM recipe_translations t "
@@ -2078,7 +2194,7 @@ def index():
 
     tree = {}
     for r in rows:
-        tree.setdefault(r["category"] or "Unsorted", []).append(r)
+        tree.setdefault(category or r["category"] or "Unsorted", []).append(r)
 
     return render_template("index.html", tree=tree, categories=_categories(),
                            q=q, category=category, favorites=favorites,
@@ -2098,12 +2214,15 @@ def api_search():
         "WHERE title_fold LIKE ? ESCAPE '\\' "
         "   OR ingredients_fold LIKE ? ESCAPE '\\' "
         "   OR instructions_fold LIKE ? ESCAPE '\\' "
+        "   OR EXISTS (SELECT 1 FROM recipe_categories rc "
+        "              WHERE rc.recipe_id = recipes.id "
+        "                AND rc.category_fold LIKE ? ESCAPE '\\') "
         "   OR EXISTS (SELECT 1 FROM recipe_translations t "
         "              WHERE t.recipe_id = recipes.id AND ("
         "                t.title_fold LIKE ? ESCAPE '\\' OR "
         "                t.ingredients_fold LIKE ? ESCAPE '\\' OR "
         "                t.instructions_fold LIKE ? ESCAPE '\\')) "
-        "LIMIT 12", (like, like, like, like, like, like)).fetchall()
+        "LIMIT 12", (like, like, like, like, like, like, like)).fetchall()
     out = []
     for r in rows:
         snippet = ""
@@ -2124,8 +2243,12 @@ def api_search():
                         break
                 if not snippet and needle in fold(translation["title"]):
                     snippet = translation["title"]
+        categories = _recipe_categories(db, r["id"])
         out.append({"id": r["id"], "title": r["title"],
-                    "category": r["category"] or "", "servings": r["servings"] or "",
+                    "category": categories[0] if categories
+                    else (r["category"] or ""),
+                    "categories": categories,
+                    "servings": r["servings"] or "",
                     "snippet": snippet})
     return {"query": q, "results": out}
 
@@ -2228,6 +2351,7 @@ def recipe_view(rid):
     if lang and not translation:
         lang = ""
     shown = _display_recipe(row, translation)
+    categories = _recipe_categories(db, rid)
     chosen, base, factor = servings_context(row_to_dict(row),
                                             request.args.get("servings"))
     if translation:
@@ -2281,7 +2405,8 @@ def recipe_view(rid):
         "SELECT name FROM ingredient_catalog WHERE density IS NOT NULL "
         "ORDER BY name COLLATE NOCASE").fetchall()
     return render_template(
-        "recipe.html", recipe=shown, original=row_to_dict(row),
+        "recipe.html", recipe=shown, categories=categories,
+        original=row_to_dict(row),
         ingredients=ings, translation=translation, translations=_translations(rid),
         lang=lang, chosen=chosen, base=base, factor=factor or 1.0,
         targets=TRANSLATE_TARGETS, lang_labels=LANG_LABELS,
@@ -2300,6 +2425,7 @@ def recipe_print(rid):
     if lang and not translation:
         lang = ""
     shown = _display_recipe(row, translation)
+    categories = _recipe_categories(db, rid)
     chosen, base, factor = servings_context(row_to_dict(row),
                                             request.args.get("servings"))
     if translation:
@@ -2337,7 +2463,8 @@ def recipe_print(rid):
             format_qty_cs(qty) if language == "cs" and qty is not None
             else format_qty(qty))
     return render_template("print.html", recipe=shown, ingredients=ings,
-                           chosen=chosen, base=base, lang=lang)
+                           categories=categories, chosen=chosen, base=base,
+                           lang=lang)
 
 
 def _form_ingredients(f):
@@ -2418,9 +2545,10 @@ def _save(rid):
         structured.append(item)
     ingredients_text = ingredient_text(structured)
 
+    categories = parse_categories(f.get("category") or "")
     data = {
         "title": title,
-        "category": (f.get("category") or "").strip(),
+        "category": categories[0] if categories else "",
         "description": (f.get("description") or "").strip(),
         "servings": servings_label,
         "servings_num": servings_num,
@@ -2460,6 +2588,7 @@ def _save(rid):
              data["source_url"], data["image_url"], *folds, now(), rid))
 
     db.execute("DELETE FROM recipe_ingredients WHERE recipe_id=?", (rid,))
+    _replace_recipe_categories(db, rid, categories)
     for item in structured:
         db.execute(
             "INSERT INTO recipe_ingredients (recipe_id, position, kind, qty, "
@@ -2479,7 +2608,7 @@ def new_recipe():
     if request.method == "POST":
         return _save(None)
     return render_template("edit.html", recipe=None, ingredient_rows=[],
-                           categories=_categories(),
+                           categories=_categories(), categories_text="",
                            catalog_categories=catalog_categories(),
                            unit_names=catalog_unit_names())
 
@@ -2495,6 +2624,7 @@ def edit_recipe(rid):
     return render_template("edit.html", recipe=row_to_dict(row),
                            ingredient_rows=load_ingredient_rows(db, rid),
                            categories=_categories(),
+                           categories_text=", ".join(_recipe_categories(db, rid)),
                            catalog_categories=catalog_categories(),
                            unit_names=catalog_unit_names())
 
@@ -2504,6 +2634,7 @@ def delete_recipe(rid):
     db = get_db()
     db.execute("DELETE FROM recipe_translations WHERE recipe_id=?", (rid,))
     db.execute("DELETE FROM recipe_ingredients WHERE recipe_id=?", (rid,))
+    db.execute("DELETE FROM recipe_categories WHERE recipe_id=?", (rid,))
     db.execute("DELETE FROM recipes WHERE id=?", (rid,))
     db.commit()
     flash("Recipe deleted")
@@ -2535,7 +2666,9 @@ def import_page():
     except Exception as exc:  # noqa: BLE001
         return render_template("import.html", error=str(exc), url=url), 400
     recipe = row_to_dict({
-        "id": None, "title": data["title"], "category": "", "description": data["description"],
+        "id": None, "title": data["title"],
+        "category": data.get("category") or "",
+        "description": data["description"],
         "servings": data["servings"], "servings_num": data.get("servings_num"),
         "prep_time": data["prep_time"],
         "cook_time": data["cook_time"], "ingredients": data["ingredients"],
@@ -2560,6 +2693,7 @@ def import_page():
         item["position"] = position
         ingredient_rows.append(item)
     return render_template("edit.html", recipe=recipe, categories=_categories(),
+                           categories_text=", ".join(data.get("categories") or []),
                            ingredient_rows=ingredient_rows, imported=True,
                            catalog_categories=catalog_categories(),
                            unit_names=catalog_unit_names())
@@ -3205,6 +3339,7 @@ def export_json():
             "SELECT * FROM recipes ORDER BY category COLLATE NOCASE, "
             "title COLLATE NOCASE"):
         recipe = row_to_dict(row)
+        recipe["categories"] = _recipe_categories(db, row["id"])
         recipe["ingredient_rows"] = [
             row_to_dict(item) for item in db.execute(
                 "SELECT position, kind, qty, unit, unit_key, name, canonical_id, "

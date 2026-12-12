@@ -147,6 +147,28 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 24px 80px; }
 }
 .chip:hover { color: var(--text); text-decoration: none; }
 .chip.active { background: var(--accent); border-color: var(--accent); color: #1b1206; font-weight: 600; }
+.category-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.category-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--accent-2);
+  font-size: 0.76rem;
+}
+.category-chip-remove {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  line-height: 1;
+  padding: 0 1px;
+  cursor: pointer;
+}
+.category-chip-remove:hover { color: var(--danger); }
 
 .group { margin-bottom: 38px; }
 .group-name {

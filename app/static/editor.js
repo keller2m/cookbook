@@ -8,6 +8,52 @@
   var addSectionButton = document.getElementById("add-section");
   if (!rows || !template) return;
 
+  var categoryInput = document.getElementById("category-input");
+  var categoryChips = document.getElementById("category-chips");
+
+  function renderCategoryChips() {
+    if (!categoryInput || !categoryChips) return;
+    var seen = {};
+    var chips = [];
+    categoryInput.value.split(/[,;]/).forEach(function (part) {
+      var name = part.trim().replace(/\s+/g, " ");
+      if (!name) return;
+      var key = name.toLowerCase();
+      if (seen[key]) return;
+      seen[key] = true;
+      chips.push(name);
+    });
+    categoryChips.innerHTML = "";
+    chips.forEach(function (name) {
+      var chip = document.createElement("span");
+      chip.className = "category-chip";
+      var label = document.createElement("span");
+      label.textContent = name;
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "category-chip-remove";
+      remove.setAttribute("aria-label", "Remove " + name);
+      remove.textContent = "\u00d7";
+      remove.addEventListener("click", function () {
+        var key = name.toLowerCase();
+        categoryInput.value = categoryInput.value
+          .split(/[,;]/).map(function (value) { return value.trim(); })
+          .filter(function (value) { return value && value.toLowerCase() !== key; })
+          .join(", ");
+        renderCategoryChips();
+        categoryInput.focus();
+      });
+      chip.appendChild(label);
+      chip.appendChild(remove);
+      categoryChips.appendChild(chip);
+    });
+  }
+
+  if (categoryInput) {
+    categoryInput.addEventListener("input", renderCategoryChips);
+    renderCategoryChips();
+  }
+
   function attachAutocomplete(input) {
     var kind = input.getAttribute("data-kind");
     if (!kind) return;

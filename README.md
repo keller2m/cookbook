@@ -6,7 +6,8 @@ services are required for the core app.
 
 ## Features
 
-- **Recipe library** grouped by category, with favourites and category filters.
+- **Recipe library** with favourites and category filters — a recipe can have several
+  categories (e.g. Dessert, Czech, Quick) and shows up under each.
 - **Instant search** across titles, ingredients, method and category; accent- and
   case-insensitive (`creme` finds `Crème`).
 - **Recipe view** with parsed ingredient amounts, method, notes and source link, plus
