@@ -881,6 +881,24 @@ def match_ingredient(db, text):
     return best[1] if best else None
 
 
+def match_ingredient_exact(db, text):
+    """Exact catalogue match for explicit user actions.
+
+    Looks only for the folded full name (or its crude singular) among catalogue
+    names and aliases. Unlike match_ingredient(), it never falls back to a
+    word-substring search, so a new compound name such as "vepřové sádlo" is
+    not collapsed onto an existing shorter entry like "vepřové".
+    """
+    exact, _ = _catalog_index(db)
+    value = clean_ingredient_name(text)
+    if not value:
+        return None
+    for variant in (fold(value), fold(singular(value))):
+        if variant in exact:
+            return exact[variant]
+    return None
+
+
 def ensure_catalog(db, name, unit=""):
     match = match_ingredient(db, name)
     if match:
@@ -2121,7 +2139,7 @@ def api_ingredient_create():
     if not name:
         return {"ok": False, "error": "Give the ingredient a name"}, 400
     db = get_db()
-    existing = match_ingredient(db, name)
+    existing = match_ingredient_exact(db, name)
     if existing:
         return {"ok": True, "existing": True,
                 "item": {"id": existing["id"], "name": existing["name"],
