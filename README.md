@@ -238,4 +238,6 @@ Run locally from `app/` as described in [Option B](#option-b--local-install-no-d
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[PolyForm Noncommercial 1.0.0](LICENSE) — free to use, modify and share for
+**noncommercial** purposes. Commercial use requires a separate license from the author.
+See [LICENSE](LICENSE).
