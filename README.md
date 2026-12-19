@@ -238,6 +238,7 @@ Run locally from `app/` as described in [Option B](#option-b--local-install-no-d
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE) — free to use, modify and share for
-**noncommercial** purposes. Commercial use requires a separate license from the author.
-See [LICENSE](LICENSE).
+[Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](LICENSE) —
+free to use, share and adapt for **noncommercial** purposes with attribution. Commercial
+use requires separate permission from the author.
+See [LICENSE](LICENSE) or <https://creativecommons.org/licenses/by-nc/4.0/>.
