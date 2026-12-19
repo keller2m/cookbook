@@ -238,7 +238,8 @@ Run locally from `app/` as described in [Option B](#option-b--local-install-no-d
 
 ## License
 
-[Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](LICENSE) —
-free to use, share and adapt for **noncommercial** purposes with attribution. Commercial
-use requires separate permission from the author.
-See [LICENSE](LICENSE) or <https://creativecommons.org/licenses/by-nc/4.0/>.
+[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)](LICENSE) —
+free to use, share and adapt for **noncommercial** purposes with attribution, and
+adaptations must be shared under the same license. Commercial use requires separate
+permission from the author.
+See [LICENSE](LICENSE) or <https://creativecommons.org/licenses/by-nc-sa/4.0/>.
